@@ -31,9 +31,13 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
   const [searchParams] = useSearchParams();
   const [grants, setGrants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(
+    searchParams.get("search") || "",
+  );
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [countyFilter, setCountyFilter] = useState<string>("all");
+  const [countyFilter, setCountyFilter] = useState<string>(
+    searchParams.get("county") || "all",
+  );
   const [categories, setCategories] = useState<string[]>(["all"]);
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -44,18 +48,21 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
   const fetchMatchingGrants = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/foundations/matching`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || "/api"}/foundations/matching`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            needs: searchQuery || undefined,
+            category: categoryFilter !== "all" ? categoryFilter : undefined,
+            county: countyFilter !== "all" ? countyFilter : undefined,
+            limit: ITEMS_PER_PAGE,
+          }),
         },
-        body: JSON.stringify({
-          needs: searchQuery || undefined,
-          category: categoryFilter !== "all" ? categoryFilter : undefined,
-          county: countyFilter !== "all" ? countyFilter : undefined,
-          limit: ITEMS_PER_PAGE,
-        }),
-      });
+      );
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -73,7 +80,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
     fetchMatchingGrants();
   }, [searchQuery, categoryFilter, countyFilter]);
 
-  const toggleSave = async (grantId: string, shouldSave: boolean) => {
+  const toggleSave = async (grantId: string) => {
     if (!isAuthenticated) {
       setRedirectAfterAuth(location.pathname);
       setShowAuthRedirect(true);
@@ -82,12 +89,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
     if (isSaving) return;
     setIsSaving(true);
     try {
-      if (shouldSave) {
-        // In a real app, we would call saveGrant API here
-        console.log(`Saving grant ${grantId}`);
-      } else {
-        console.log(`Unsaving grant ${grantId}`);
-      }
+      // TODO: wire up saveGrant API (stub — no real API call yet)
     } catch (error) {
       console.error("Error toggling saved grant", error);
     } finally {
@@ -104,8 +106,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
     if (isGenerating) return;
     setIsGenerating(true);
     try {
-      // In a real app, we would call generateApplication API here
-      console.log(`Generating application for grant ${grantId}`);
+      // TODO: wire up generateApplication API (stub — no real API call yet)
     } catch (error) {
       console.error("Error generating application", error);
     } finally {
@@ -227,7 +228,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
                           className="h-8 w-8"
                           disabled={isSaving}
                           onClick={() =>
-                            toggleSave(grant.id, !savedGrantIds.has(grant.id))
+                            toggleSave(grant.id)
                           }
                           aria-label={savedGrantIds.has(grant.id) ? `Ta bort ${grant.title} från sparade` : `Spara ${grant.title}`}
                         >

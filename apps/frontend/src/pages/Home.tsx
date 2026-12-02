@@ -53,13 +53,6 @@ export default function Home() {
   const [countyFilter, setCountyFilter] = useState<string>("");
 
   const handleMatchClick = () => {
-    if (searchQuery.trim() && !countyFilter) {
-      // Scroll to county selector if no county selected
-      const countySelector = document.querySelector('[data-testid="county-selector"]');
-      countySelector?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set('search', searchQuery);
     if (countyFilter && countyFilter !== 'all') params.set('county', countyFilter);

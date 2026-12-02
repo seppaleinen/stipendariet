@@ -6,12 +6,15 @@ import * as AuthContext from "@/contexts/AuthContext";
 
 const mockUseAuth = vi.spyOn(AuthContext, "useAuth");
 
+// Controllable useSearchParams so tests can seed query params.
+const mockUseSearchParams = vi.hoisted(() => vi.fn());
+
 // Link renders as a real anchor so href assertions are valid.
 vi.mock("react-router-dom", () => ({
   useNavigate: () => vi.fn(),
   useParams: () => ({}),
   useLocation: () => ({ pathname: "/matching" }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => mockUseSearchParams(),
   Outlet: () => null,
   Routes: () => null,
   Route: () => null,
@@ -56,6 +59,7 @@ describe("Matching", () => {
     vi.clearAllMocks();
     vi.stubGlobal("fetch", mockFetch);
     stubMatchingResponse([]);
+    mockUseSearchParams.mockReturnValue([new URLSearchParams(), vi.fn]);
     mockUseAuth.mockReturnValue({
       isAuthenticated: false,
       user: null,
@@ -136,6 +140,23 @@ describe("Matching", () => {
       // Selected values render in the Radix triggers without opening the lists.
       expect(screen.getByText("Alla Kategorier")).toBeInTheDocument();
       expect(screen.getByText("Alla län")).toBeInTheDocument();
+    });
+
+    it("seeds search/county from query params and posts them as needs/county", async () => {
+      mockUseSearchParams.mockReturnValue([
+        new URLSearchParams("?search=matte&county=12"),
+        vi.fn,
+      ]);
+      render(<Matching />);
+      await waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledWith(
+          expect.stringContaining("/foundations/matching"),
+          expect.objectContaining({ method: "POST" })
+        );
+      });
+      const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(body.needs).toBe("matte");
+      expect(body.county).toBe("12");
     });
   });
 

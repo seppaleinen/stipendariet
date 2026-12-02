@@ -72,13 +72,16 @@ describe("Home", () => {
       expect(screen.getByRole("button", { name: "Matcha" })).toBeDisabled();
     });
 
-    it("scrolls to the county selector (does not navigate) when no county is chosen", () => {
+    it("navigates to /matching?search=<query> with replace when no county is chosen", () => {
       render(<Home />);
       fireEvent.change(screen.getByLabelText("Beskriv din situation"), {
         target: { value: "matte" },
       });
       fireEvent.click(screen.getByRole("button", { name: "Matcha" }));
-      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        "/matching?search=matte",
+        { replace: true }
+      );
     });
 
     it("navigates to /matching with search and county when both are set", async () => {
