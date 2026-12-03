@@ -14,8 +14,10 @@ logger = logging.getLogger(__name__)
 # Embedding dimension for nomic-embed-text-v2
 EMBEDDING_DIMENSION = 768
 
-# Default similarity threshold for matching (0-1, higher = more similar)
-SIMILARITY_THRESHOLD = 0.5
+# Default similarity threshold for matching (0-1, higher = more similar).
+# Calibrated to 0.25: nomic-embed-text-v2 cosine-similarity ceiling on this
+# data is ~0.38, so 0.5 filtered out every realistic query.
+SIMILARITY_THRESHOLD = 0.25
 
 
 def retry_with_backoff(func, max_retries: int = 3, base_delay: float = 1.0):

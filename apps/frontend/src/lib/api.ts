@@ -307,7 +307,7 @@ export async function generateApplicationWithAI(
 
 export async function findMatchingFoundations(
   needs: string,
-  threshold: number = 0.3,
+  threshold: number = 0.25,
   limit: number = 20,
   _profileId?: number
 ): Promise<MatchedFoundation[]> {

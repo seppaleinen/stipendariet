@@ -564,6 +564,13 @@ class TestFoundationsRouter:
             })
             assert response.status_code in [200, 401, 500, 503]
 
+    def test_matching_default_threshold_is_calibrated(self):
+        """Default matching threshold is calibrated to 0.25 so realistic
+        queries return results (nomic-embed-text-v2 cosine ceiling ~0.38)."""
+        from app.services.embedding_service import SIMILARITY_THRESHOLD
+
+        assert SIMILARITY_THRESHOLD == 0.25
+
     # --- matching-by-profile: Self-description (free text) source flag ---
 
     def _set_user_auth_and_db(self, mock_profile):
