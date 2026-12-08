@@ -37,13 +37,8 @@ class MatchingRequest(BaseModel):
     needs: str  # User's description of their needs
     category: str | None = Field(default=None, max_length=100)  # Filter by category
     county: str | None = Field(default=None, pattern=r"^(0[1-9]|1[0-9]|2[0-3])$")  # Filter by county code (Swedish LANKOD 01-23)
-    threshold: float | None = Field(default=None, ge=0.0, le=1.0)  # Similarity threshold (0-1)
+    threshold: float = Field(default=SIMILARITY_THRESHOLD, ge=0.0, le=1.0)  # Similarity threshold (0-1); omitting falls back to default
     limit: int | None = Field(default=None, ge=1, le=200)  # Max results
-
-    @field_validator("threshold", mode="before")
-    @classmethod
-    def default_threshold(cls, v):
-        return v if v is not None else SIMILARITY_THRESHOLD
 
     @field_validator("limit", mode="before")
     @classmethod
@@ -64,13 +59,8 @@ class ProfileMatchingRequest(BaseModel):
     profile_id: int | None = None  # Specific profile to match against
     use_geographic_filter: bool = True  # If True, hard filter by county/municipality
     use_description: bool = False  # If True, embed the profile's self-description instead of its structured selections
-    threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    threshold: float = Field(default=SIMILARITY_THRESHOLD, ge=0.0, le=1.0)
     limit: int | None = Field(default=None, ge=1, le=200)
-
-    @field_validator("threshold", mode="before")
-    @classmethod
-    def default_threshold(cls, v):
-        return v if v is not None else SIMILARITY_THRESHOLD
 
     @field_validator("limit", mode="before")
     @classmethod

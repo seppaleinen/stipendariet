@@ -104,10 +104,8 @@ def find_matching_foundations_with_db(needs: str, threshold: float | None = None
     # Convert embedding to string format for pgvector
     embedding_str = "[" + ",".join(str(x) for x in needs_embedding) + "]"
 
-    # Calculate threshold as cosine distance (lower is more similar)
-    # Cosine similarity = 1 - cosine distance
-    # If threshold is 0.5, we want similarity >= 0.5, so distance <= 0.5
-    effective_threshold = 1 - threshold
+    # Threshold is a cosine similarity (higher is more similar).
+    # If threshold is 0.5, we want similarity >= 0.5. Bind the raw value.
 
     # Query using pgvector cosine distance operator (<=>)
     query = text("""
@@ -146,7 +144,7 @@ def find_matching_foundations_with_db(needs: str, threshold: float | None = None
 
     result = db.execute(query, {
         "embedding": embedding_str,
-        "threshold": effective_threshold,
+        "threshold": threshold,
         "limit": limit
     })
 

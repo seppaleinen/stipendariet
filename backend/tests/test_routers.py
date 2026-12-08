@@ -7,11 +7,19 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
+# Issue #40 threshold-default lock: import the matching request models so we can
+# assert that omitting `threshold` falls back to SIMILARITY_THRESHOLD (not None).
+from app.api.v1.routers.foundations import MatchingRequest as _AdminMatchingRequest
+from app.api.v1.routers.foundations import ProfileMatchingRequest as _AdminProfileMatchingRequest
+from app.api.v1.routers.public.foundations import MatchingRequest as _PublicMatchingRequest
+from app.api.v1.routers.public.foundations import ProfileMatchingRequest as _PublicProfileMatchingRequest
 from app.core.security import get_admin_user, get_current_user_payload
 
 # Import app — database engine is mocked via conftest.py autouse fixture
 from app.main import app
+from app.services.embedding_service import SIMILARITY_THRESHOLD as _SIMILARITY_THRESHOLD  # noqa: F401
 
 client = TestClient(app, raise_server_exceptions=False)
 
@@ -1039,4 +1047,52 @@ class TestAdminPasswordResetRouter:
         """Emergency password reset endpoint has been removed (issue #4)"""
         response = client.post("/emergency-reset-admin-password")
         assert response.status_code == 404
+
+
+# =============================================================================
+# Threshold default lock (issue #40) — omitted threshold must fall back to default
+# =============================================================================
+
+
+class TestMatchingThresholdDefault:
+    """Locks issue #40: omitting threshold yields SIMILARITY_THRESHOLD, not None.
+
+    Regression guard: a `mode="before"` field validator does not run when the
+    field is omitted in Pydantic v2, so the default must be set on the field
+    itself (via Field(default=SIMILARITY_THRESHOLD)), not on a validator.
+    """
+
+    def test_admin_matching_request_no_threshold(self):
+        req = _AdminMatchingRequest(needs="adhd")
+        assert req.threshold == _SIMILARITY_THRESHOLD
+        assert req.threshold is not None
+        assert req.threshold == 0.25
+
+    def test_admin_profile_matching_request_no_threshold(self):
+        req = _AdminProfileMatchingRequest()
+        assert req.threshold == _SIMILARITY_THRESHOLD
+        assert req.threshold is not None
+        assert req.threshold == 0.25
+
+    def test_public_matching_request_no_threshold(self):
+        req = _PublicMatchingRequest(needs="adhd")
+        assert req.threshold == _SIMILARITY_THRESHOLD
+        assert req.threshold is not None
+        assert req.threshold == 0.25
+
+    def test_public_profile_matching_request_no_threshold(self):
+        req = _PublicProfileMatchingRequest()
+        assert req.threshold == _SIMILARITY_THRESHOLD
+        assert req.threshold is not None
+        assert req.threshold == 0.25
+
+    def test_explicit_threshold_still_validated(self):
+        # Explicit value is still bound and validated by ge/le constraints.
+        req = _PublicMatchingRequest(needs="adhd", threshold=0.5)
+        assert req.threshold == 0.5
+
+    def test_explicit_threshold_out_of_range_rejected(self):
+        # ge/le constraints still reject explicit out-of-range values (issue #40).
+        with pytest.raises(ValidationError):
+            _PublicMatchingRequest(needs="adhd", threshold=1.5)
 
