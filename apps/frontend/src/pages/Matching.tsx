@@ -1,10 +1,11 @@
 import { Helmet } from "react-helmet-async";
 import { useState, useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Search, Bookmark, Sparkles, Loader2 } from "lucide-react";
+import { Search, Bookmark, Sparkles, Loader2, HelpCircle } from "lucide-react";
 import { Input } from "@stipendariet/ui";
 import { Button } from "@stipendariet/ui";
 import { Badge } from "@stipendariet/ui";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@stipendariet/ui";
 import {
   Card,
   CardContent,
@@ -16,6 +17,28 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@stipendariet/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/page-metadata";
+
+// Types for matching API response
+interface MatchedFoundation {
+  id?: number;
+  foundation_id: number;
+  foundation: {
+    id: number;
+    foundation_id: number;
+    name: string;
+    summary: string | null;
+    translated_purpose: string | null;
+    purpose: string | null;
+    category: string | null;
+    orgnr: string | null;
+    tags: string[] | null;
+    address: string | null;
+    postnr: string | null;
+    postort: string | null;
+    last_updated?: string;
+  };
+  similarity_score: number;
+}
 
 const ITEMS_PER_PAGE = 50;
 
@@ -29,7 +52,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const [grants, setGrants] = useState<any[]>([]);
+  const [grants, setGrants] = useState<MatchedFoundation[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(
     searchParams.get("search") || "",
@@ -160,10 +183,25 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
       )}
       
       <div className="container mx-auto py-8 px-4 space-y-6">
+        {/* Explanation of what semantic matching does */}
+        <div className="bg-muted/50 rounded-lg p-4 mb-6">
+          <h3 className="font-medium mb-2 flex items-center gap-2">
+            <HelpCircle className="h-4 w-4" />
+            Så fungerar matchningen
+          </h3>
+          <p className="text-sm text-muted-foreground space-y-2">
+            Vi använder AI för att matcha stipendier mot ditt behov. 
+            Ange en beskrivning av ditt ärende eller behov, och vi hittar 
+            stipendier vars syfte är mest relevanta för dig.
+            <br />
+            Resultaten sorteras efter likhet med ditt behov – inte alfabetiskt.
+          </p>
+        </div>
+        
         <div className="flex flex-col gap-4">
           <h1 className="text-3xl font-bold">Matcha stipendier</h1>
           <p className="text-muted-foreground">
-            Hitta stipendier som matchar din profil eller sök manuellt.
+            Beskriv ditt behov och låt AI:hun slå upp relevanta stipendier.
           </p>
         </div>
         <div className="flex flex-col md:flex-row gap-4">
@@ -204,23 +242,57 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
         {loading ? (
           <div className="text-center py-12">Hittar matchningar...</div>
         ) : grants.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            Inga stipendier hittades. Prova att ändra dina sökkriterier.
+          <div className="text-center py-12 space-y-4">
+            <p className="text-muted-foreground">
+              Inga stipendier matchade ditt behov. Detta kan handla om:
+            </p>
+            <ul className="text-sm text-muted-foreground text-left max-w-md mx-auto list-disc list-inside space-y-1">
+              <li>Beskrivningen är för allmän eller för specifik</li>
+              <li>Sökkriterier är för strikta (kategori/län)</li>
+              <li>Inga stipendier uppfyller din tröskel för likhet</li>
+            </ul>
+            <div className="flex flex-col sm:flex-row gap-2 justify-center">
+              <Button asChild variant="outline">
+                <Link to="/grants">
+                  Visa alla stipendier
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/grants">
+                  Gå till stipendisök
+                </Link>
+              </Button>
+            </div>
           </div>
         ) : (
           <>
-            <div className="text-sm text-muted-foreground">
-              {grants.length} stipendier hittades
+            <div className="text-sm text-muted-foreground mb-2">
+              {grants.length} stipendier hittades • Sorterade efter relevans
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {grants.map((grant) => (
+              {grants.map((match) => {
+                const grant = match.foundation;
+                const similarityPercent = Math.round(match.similarity_score * 100);
+                return (
                 <Card
-                  key={grant.id}
+                  key={match.id || grant.foundation_id}
                   className="flex flex-col hover:shadow-lg transition-shadow"
                 >
                   <CardHeader>
                     <div className="flex items-start justify-between mb-2">
-                      <Badge variant="secondary">{grant.category}</Badge>
+                      <Badge variant="secondary">{match.category || grant.category}</Badge>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Badge variant="outline" className="cursor-help">
+                              {similarityPercent}% träff
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Hur väl ditt ärende matchar stipendien</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                       <div className="flex gap-2">
                         <Button
                           variant="ghost"
@@ -228,11 +300,11 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
                           className="h-8 w-8"
                           disabled={isSaving}
                           onClick={() =>
-                            toggleSave(grant.id)
+                            toggleSave(`${match.id || grant.foundation_id}`)
                           }
-                          aria-label={savedGrantIds.has(grant.id) ? `Ta bort ${grant.title} från sparade` : `Spara ${grant.title}`}
+                          aria-label={savedGrantIds.has(`${match.id || grant.foundation_id}`) ? `Ta bort ${grant.name} från sparade` : `Spara ${grant.name}`}
                         >
-                          {savedGrantIds.has(grant.id) ? (
+                          {savedGrantIds.has(`${match.id || grant.foundation_id}`) ? (
                             <Bookmark className="h-4 w-4 fill-current" aria-hidden="true" />
                           ) : (
                             <Bookmark className="h-4 w-4" aria-hidden="true" />
@@ -240,7 +312,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
                         </Button>
                       </div>
                     </div>
-                    <CardTitle className="line-clamp-2">{grant.title}</CardTitle>
+                    <CardTitle className="line-clamp-2">{grant.name}</CardTitle>
                     <CardDescription className="line-clamp-2">
                       {grant.summary}
                     </CardDescription>
@@ -248,31 +320,43 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
                   <CardContent className="flex-1">
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Utgivare:</span>
-                        <span className="font-medium">{grant.provider}</span>
+                        <span className="text-muted-foreground">Stiftelse-id:</span>
+                        <span className="font-medium font-mono text-xs">{grant.foundation_id}</span>
                       </div>
-                      {grant.amount && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Belopp:</span>
-                          <span className="font-medium">{grant.amount}</span>
-                        </div>
+                      {(grant.orgnr || grant.address) && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="text-muted-foreground cursor-help block">
+                                {grant.orgnr ? `Org.nr: ${grant.orgnr}` : ''}
+                                {grant.address ? ` • ${grant.address}, ${grant.postnr} ${grant.postort}` : ''}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                              {grant.translated_purpose || grant.purpose}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                       )}
-                      {grant.deadline && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Deadline:</span>
-                          <span className="font-medium">{grant.deadline}</span>
+                      {grant.tags && grant.tags.length > 0 && (
+                        <div className="mt-2">
+                          <div className="flex flex-wrap gap-1">
+                            {grant.tags.map((tag) => (
+                              <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>
                   </CardContent>
                   <CardFooter>
                     <Button asChild className="flex-1">
-                      <Link to={`/grants/${grant.id}`}>Läs mer</Link>
+                      <Link to={`/grants/foundation-${grant.foundation_id || grant.id}`}>Läs mer</Link>
                     </Button>
                     {generateMode ? (
                       <Button
                         variant="outline"
-                        onClick={() => handleGenerate(grant.id)}
+                        onClick={() => handleGenerate(`${grant.foundation_id || grant.id}`)}
                         disabled={isGenerating}
                       >
                         {isGenerating ? "Genererar..." : "Generera ansökan"}
@@ -280,7 +364,7 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
                     ) : (
                       <Button
                         variant="outline"
-                        onClick={() => handleGenerate(grant.id)}
+                        onClick={() => handleGenerate(`${grant.foundation_id || grant.id}`)}
                         disabled={isGenerating || !isAuthenticated}
                         title={!isAuthenticated ? "Logga in för att generera ansökan" : "Generera AI-assisterad ansökan"}
                       >
@@ -299,7 +383,8 @@ export default function Matching({ saveMode, generateMode, matchId }: MatchingPr
                     )}
                   </CardFooter>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
