@@ -33,15 +33,28 @@ vi.mock("react-router-dom", () => ({
   ),
 }));
 
-const grant = (overrides: Partial<Record<string, unknown>> = {}) => ({
-  id: "gr-1",
-  title: "Kunskapsfonden",
-  summary: "Ett stipendium för studerande.",
-  provider: "Stiftelsen Kunskap",
-  amount: "10 000 kr",
-  deadline: "2026-10-01",
+// Matches the actual /api/foundations/matching response structure
+const matchedGrant = (overrides: Partial<Record<string, unknown>> = {}) => ({
+  id: 1,
+  foundation_id: 1030101,
+  foundation: {
+    id: 1,
+    foundation_id: 1030101,
+    name: "Kunskapsfonden",
+    summary: "Ett stipendium för studerande.",
+    translated_purpose: "Ett stipendium för studerande.",
+    purpose: "Syfte med stipendien",
+    orgnr: "123456-7890",
+    category: "Utbildning",
+    tags: ["Utbildning"],
+    address: "Storgatan 1, 111 22 Stockholm",
+    postnr: "111 22",
+    postort: "Stockholm",
+    last_updated: "2026-12-13T06:00:03.348275",
+    ...overrides,
+  },
+  similarity_score: 0.8547,
   category: "Utbildning",
-  ...overrides,
 });
 
 const mockFetch = vi.fn();
@@ -50,7 +63,7 @@ const stubMatchingResponse = (grants: unknown[], categories: string[] = []) => {
   mockFetch.mockResolvedValue({
     ok: true,
     status: 200,
-    json: async () => ({ grants, categories }),
+    json: async () => ({ grants, categories, limit: 50 }),
   });
 };
 
@@ -125,7 +138,7 @@ describe("Matching", () => {
       render(<Matching />);
       await waitFor(() => {
         expect(
-          screen.getByText(/Inga stipendier hittades/)
+          screen.getByText(/Inga stipendier matchade ditt behov/)
         ).toBeInTheDocument();
       });
     });
@@ -164,46 +177,67 @@ describe("Matching", () => {
     beforeEach(() => {
       stubMatchingResponse(
         [
-          grant(),
-          grant({
-            id: "gr-2",
-            title: "Hälsofonden",
-            provider: "Hälsofonden AB",
-            amount: undefined,
-            deadline: undefined,
+          {
+            id: 100,
+            foundation_id: 1030101,
+            foundation: {
+              id: 1,
+              foundation_id: 1030101,
+              name: "Kunskapsfonden",
+              summary: "Ett stipendium för studerande.",
+              translated_purpose: "Ett stipendium för studerande.",
+              purpose: "Syfte med stipendien",
+              orgnr: "123456-7890",
+              category: "Utbildning",
+              tags: ["Utbildning"],
+              address: "Storgatan 1, 111 22 Stockholm",
+              postnr: "111 22",
+              postort: "Stockholm",
+              last_updated: "2026-12-13T06:00:03.348275",
+            },
+            similarity_score: 0.8547,
+            category: "Utbildning",
+          },
+          {
+            id: 101,
+            foundation_id: 1030102,
+            foundation: {
+              id: 2,
+              foundation_id: 1030102,
+              name: "Hälsofonden",
+              summary: "Ett stipendium för hälsa.",
+              category: "Hälsa",
+              tags: ["Hälsa"],
+              orgnr: "987654-3210",
+            },
+            similarity_score: 0.7523,
             category: "Hälsa",
-          }),
+          },
         ],
         ["Utbildning", "Hälsa"]
       );
     });
 
-    it("renders result cards with title, provider, amount, deadline and count", async () => {
+    it("renders result cards with name, orgnr, category and similarity score", async () => {
       render(<Matching />);
-      expect(await screen.findByText("Kunskapsfonden")).toBeInTheDocument();
-      expect(screen.getByText("Hälsofonden")).toBeInTheDocument();
-      expect(screen.getByText("2 stipendier hittades")).toBeInTheDocument();
-      expect(screen.getAllByText("Utgivare:")).toHaveLength(2);
-      expect(screen.getByText("Stiftelsen Kunskap")).toBeInTheDocument();
-      expect(screen.getByText("Belopp:")).toBeInTheDocument();
-      expect(screen.getByText("10 000 kr")).toBeInTheDocument();
-      expect(screen.getByText("Deadline:")).toBeInTheDocument();
-      expect(screen.getByText("2026-10-01")).toBeInTheDocument();
-      expect(screen.getByText("Utbildning")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Kunskapsfonden" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Hälsofonden" })).toBeInTheDocument();
+      expect(screen.getByText("2 stipendier hittades • Sorterade efter relevans")).toBeInTheDocument();
+      expect(screen.getByText(/Org\.nr: 123456-7890/)).toBeInTheDocument();
     });
 
     it("renders a Läs mer link to the grant detail page", async () => {
       render(<Matching />);
-      await screen.findByText("Kunskapsfonden");
+      await screen.findByRole("heading", { name: "Kunskapsfonden" });
       const links = screen.getAllByRole("link", { name: "Läs mer" });
-      expect(links[0]).toHaveAttribute("href", "/grants/gr-1");
-      expect(links[1]).toHaveAttribute("href", "/grants/gr-2");
+      expect(links[0]).toHaveAttribute("href", "/grants/foundation-1030101");
+      expect(links[1]).toHaveAttribute("href", "/grants/foundation-1030102");
     });
   });
 
   describe("auth gating", () => {
     beforeEach(() => {
-      stubMatchingResponse([grant()]);
+      stubMatchingResponse([matchedGrant()]);
     });
 
     it("opens the login prompt when saving while logged out", async () => {
