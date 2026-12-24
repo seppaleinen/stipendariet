@@ -1,5 +1,11 @@
 # nginx configuration for React/Vite application
 # This configuration supports client-side routing by redirecting to index.html for non-existent resources
+#
+# NOTE: This file is a TEMPLATE rendered at container start by
+# docker-entrypoint.sh via envsubst. Only ${INTERNAL_AUTH_TOKEN} is
+# substituted; nginx runtime variables ($uri, $host, ...) are left intact.
+# Do not use nginx `env` directives here — nginx cannot read environment
+# variables into config variables natively.
 
 pid /tmp/nginx.pid;
 
@@ -14,9 +20,7 @@ http {
     fastcgi_temp_path     /tmp/fastcgi_temp;
     uwsgi_temp_path       /tmp/uwsgi_temp;
     scgi_temp_path        /tmp/scgi_temp;
-    
-    env INTERNAL_AUTH_TOKEN;
-    
+
     upstream backend {
         # Point to the backend service (auth/admin endpoints), not the data-engine
         server backend:8000;
@@ -62,7 +66,7 @@ http {
             proxy_set_header X-Forwarded-User $http_x_authentik_username;
             proxy_set_header X-Forwarded-Email $http_x_authentik_email;
             proxy_set_header X-Forwarded-Groups $http_x_authentik_groups;
-            proxy_set_header X-Internal-Auth $internal_auth_token;
+            proxy_set_header X-Internal-Auth ${INTERNAL_AUTH_TOKEN};
         }
     }
 }
